@@ -1,0 +1,472 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Clasificador de chatarra</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Chatarra">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1c1d1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, herramienta de patio
+   IDEA cartel de seguridad industrial: franja amarilla y negra, rótulo de pila
+   PICTURE la foto de la pila a pantalla completa con el veredicto encima
+   COLOUR hormigón claro / acero oscuro, óxido #b4501e, amarillo seguridad #ffd200
+   TYPE Barlow Condensed + Barlow
+   LAYOUT una columna: foto, botones, barras por categoría, ejemplos */
+:root{color-scheme:light dark;--bg:light-dark(#ecebe7,#161719);--card:light-dark(#fff,#222326);--ink:light-dark(#18191b,#efeeea);--mute:light-dark(#5d5f63,#a3a5a9);--line:light-dark(#d2d0ca,#36383c);--rust:light-dark(#b4501e,#e0773f);--yel:#ffd200;--steel:#1c1d1f;--ok:light-dark(#2f7d3b,#69c27a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+img{max-width:100%}
+html,body{background:var(--bg)}
+body{color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px 10px}
+h1{font:700 clamp(30px,7vw,40px)/1.05 "Barlow Condensed",sans-serif;letter-spacing:-.01em;margin:0}
+h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:28px 0 10px}
+.status{font-size:13px;color:var(--mute);text-align:right}
+.stripe{height:10px;background:repeating-linear-gradient(-45deg,var(--yel) 0 14px,var(--steel) 14px 28px);border-radius:3px}
+.shot{position:relative;margin-top:12px;border-radius:10px;overflow:hidden;background:var(--steel);aspect-ratio:3/4;max-height:62svh;width:100%}
+.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;max-width:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#d9d7d1;padding:24px}
+.empty svg{width:120px;height:120px;margin:0 auto 10px;display:block}
+.verdict{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 14px;background:linear-gradient(transparent,rgba(10,10,10,.85));color:#fff}
+.verdict .lab{display:inline-block;background:var(--yel);color:#111;font:700 13px/1 Barlow,sans-serif;padding:5px 8px;border-radius:3px}
+.verdict .name{font:700 clamp(34px,9vw,50px)/1 "Barlow Condensed",sans-serif;margin-top:6px}
+.verdict .conf{font-size:15px;opacity:.9}
+.btns{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:12px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:8px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:600 17px Barlow,sans-serif;cursor:pointer;padding:8px 12px;text-align:center}
+.btn.main{background:var(--yel);border-color:var(--yel);color:#111}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5}
+.btn input{display:none}
+.bars{margin-top:16px;display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:9.5em 1fr 3.2em;align-items:center;gap:10px;font-size:15px}
+.bar .t{height:14px;background:var(--line);border-radius:2px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--mute)}
+.bar.top .t i{background:var(--rust)}
+.bar.top{font-weight:600}
+.bar b{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:16px}
+.panel p{margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 12px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 15px Barlow,sans-serif;cursor:pointer}
+.chip.on{border-color:var(--rust);background:var(--rust);color:#fff}
+.note{font-size:14px;color:var(--mute);margin-top:8px}
+.claude{white-space:pre-wrap;font-size:15px;margin-top:10px}
+.cats{display:grid;gap:10px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.cat .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.cat .hd strong{font:700 20px "Barlow Condensed",sans-serif}
+.cat .hd span{font-size:14px;color:var(--mute);white-space:nowrap}
+.cat .d{font-size:14px;color:var(--mute);margin:2px 0 8px}
+.thumbs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:5px;flex:none}
+.thumbs img.new{outline:2px solid var(--ok);outline-offset:-2px}
+.add{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+select{font:16px Barlow,sans-serif;min-height:48px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--steel);color:#fff;padding:10px 16px;border-radius:8px;font-size:15px;z-index:9;max-width:90vw}
+.spin{width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;display:inline-block}
+@keyframes r{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+@media(max-width:420px){.bar{grid-template-columns:8em 1fr 3em;font-size:14px}}
+.cambox{position:fixed;inset:0;z-index:8;background:#000;display:flex;flex-direction:column}
+.cambox{touch-action:none;user-select:none;-webkit-user-select:none}
+.vwrap{position:relative;flex:1;min-height:0;overflow:hidden}
+.cambox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center}
+.zbadge{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;font:600 15px Barlow,sans-serif;padding:4px 10px;border-radius:14px}
+.zrow{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;color:#fff;font:600 14px Barlow,sans-serif;padding:12px max(20px,env(safe-area-inset-left,0px)) 0}
+.zrow input{width:100%;accent-color:#ffd200;height:32px}
+.camui{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px))}
+.camui .btn{background:transparent;color:#fff;border-color:#fff;justify-self:start}
+.shutter{width:76px;height:76px;border-radius:50%;border:6px solid #fff;background:var(--yel);cursor:pointer}
+.shutter:active{transform:scale(.94)}
+.modo{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:12px;border:2px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg{min-height:44px;border:0;background:var(--card);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}
+.seg.on{background:var(--ink);color:var(--bg)}
+.guide{position:absolute;left:12px;right:12px;bottom:12px;text-align:center;color:#fff;background:rgba(0,0,0,.55);border-radius:8px;padding:8px 10px;font:500 15px Barlow,sans-serif}
+.frame{position:absolute;inset:12% 6%;border:3px dashed rgba(255,210,0,.85);border-radius:6px;pointer-events:none}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.wrap{padding-top:env(safe-area-inset-top,0px)}
+</style>
+</head><body>
+
+<div class="wrap">
+  <header>
+    <h1>Clasificador de chatarra</h1>
+    <div class="status" id="status"><span class="spin"></span><br>Cargando IA…</div>
+  </header>
+  <div class="stripe"></div>
+  <div class="modo" role="radiogroup" aria-label="Qué vas a fotografiar">
+    <button type="button" class="seg" data-m="pila" role="radio">Pila en el patio</button>
+    <button type="button" class="seg" data-m="camion" role="radio">Carga de camión</button>
+  </div>
+
+  <div class="shot" id="shot">
+    <div class="empty" id="empty">
+      <div>
+        <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="14" y="34" width="92" height="64" rx="10" fill="none" stroke="#ffd200" stroke-width="6"/><path d="M40 34l8-12h24l8 12" fill="none" stroke="#ffd200" stroke-width="6" stroke-linejoin="round"/><circle cx="60" cy="66" r="18" fill="none" stroke="#ffd200" stroke-width="6"/></svg>
+        <span id="emptyTxt">Sacá una foto de la pila entera,<br>de frente y con buena luz.</span>
+      </div>
+    </div>
+    <img id="photo" alt="Foto de la pila" hidden>
+    <div class="verdict" id="verdict" hidden>
+      <span class="lab" id="vlab">Más probable</span>
+      <div class="name" id="vname"></div>
+      <div class="conf" id="vconf"></div>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button class="btn main" id="camBtn" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      Sacar foto
+    </button>
+    <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+    <label class="btn">Galería<input type="file" id="gal" accept="image/*"></label>
+  </div>
+
+  <div class="bars" id="bars"></div>
+
+  <div class="panel" id="fb" hidden>
+    <p><strong>¿Qué material es en realidad?</strong> Tocá la categoría correcta y la foto queda guardada como ejemplo. Así la app aprende.</p>
+    <div class="chips" id="fbChips"></div>
+    <div class="note" id="fbNote"></div>
+  </div>
+
+
+  <h2>Cargar ejemplos</h2>
+  <div class="panel" style="margin-top:0">
+    <p>Elegí la categoría y sacá o elegí varias fotos de esa pila. Cuantas más fotos, de distintos ángulos, horas y distancias, mejor clasifica.</p>
+    <div class="add">
+      <select id="addCat" aria-label="Categoría"></select>
+      <label class="btn main">Agregar fotos<input type="file" id="addFiles" accept="image/*" multiple></label>
+    </div>
+    <div class="note" id="addNote"></div>
+    <div class="row2">
+      <button class="btn" id="exp" type="button">Exportar ejemplos</button>
+      <label class="btn">Importar ejemplos<input type="file" id="imp" accept=".json,application/json"></label>
+    </div>
+  </div>
+
+  <h2>Categorías y ejemplos</h2>
+  <div class="cats" id="cats"></div>
+  <p class="note">La app no incluye fotos: solo lo que aprendió de ellas. Las fotos que ves acá son las que agregaste desde este celular y quedan guardadas solo en este teléfono. La IA corre en el celular y funciona sin señal. Las fotos y ejemplos quedan guardados en este teléfono: usá “Exportar” para pasarlos a otro celular o hacer copia.</p>
+</div>
+<div class="cambox" id="cambox" hidden>
+  <div class="vwrap" id="vwrap"><video id="vid" autoplay playsinline muted></video><div class="zbadge" id="zbadge">1.0×</div><div class="frame" id="frame" hidden></div><div class="guide" id="guide"></div></div>
+  <div class="zrow"><span>1×</span><input type="range" id="zoom" min="1" max="4" step="0.1" value="1" aria-label="Zoom"><span id="zmax">4×</span></div>
+  <div class="camui">
+    <button class="btn" id="camCancel" type="button">Cancelar</button>
+    <button class="shutter" id="shutter" type="button" aria-label="Sacar foto"></button>
+    <span></span>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="tf.min.js"></script>
+<script src="wasm/tf-backend-wasm.min.js"></script>
+<script>
+{
+const CATS=[
+ {id:'paquete',n:'Paquete chapa vieja',d:'Paquete Chapa Vieja G4: fardos prensados de chapas usadas, caños, alambres y otros ferrosos de descarte.'},
+ {id:'mezcla',n:'Mezcla procesada',d:'Muchas chapas finas cortadas, material poco denso, mezclado con algunos caños finos. Se ve suelto, no compactado.'},
+ {id:'extrapesada',n:'Extrapesada',d:'Piezas más densas y armadas: perfiles, caños gruesos, recortes macizos de desguace industrial, ferroviario o naval.'},
+ {id:'bajos',n:'Bajos residuales',d:'Acero limpio y nuevo, sin óxido ni revestimiento. Lo más común son chapas finas; también viene en paquetes de chapa nueva o recortes de pantógrafo.'},
+ {id:'cizallada',n:'Cizallada',d:'Parecida a la mezcla (chapas, caños, alambres), pero compactada y cortada con cizalla: trozos prensados de bordes rectos.'},
+ {id:'viruta',n:'Viruta',d:'Viruta de acero o de fundición, de tornería o mecanizado, a granel.'},
+ {id:'fundicion',n:'Fundición',d:'Fundición de hierro gris o nodular: bloques de motor, tapas de cilindro, carcasas, campanas, discos y zapatas de freno.'}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let net=null, bank=[], user=[], lastEmb=null, lastThumb=null, lastBlob=null, db=null;
+
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,2600)}
+function setStatus(h){$('status').innerHTML=h}
+
+function loadImg(src){return new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=src})}
+const MAXPX=1024;
+function shrink(src,w,h){const s=Math.min(1,MAXPX/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
+// abre la foto (respetando si fue sacada de costado) y la achica a 1024 px, para no llenar la memoria del celular
+async function fileToImg(f){
+  const u=URL.createObjectURL(f);try{const i=await loadImg(u);return shrink(i,i.naturalWidth,i.naturalHeight)}finally{URL.revokeObjectURL(u)}
+}
+let photoUrl=null;
+function showPhoto(c){return new Promise(ok=>c.toBlob(b=>{if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=URL.createObjectURL(b);$('photo').src=photoUrl;ok()},'image/jpeg',.85))}
+
+// recorte cuadrado (x,y,s en fracción del lado corto) -> 224x224
+function crop(img,fx,fy,fs,flip){
+  const c=document.createElement('canvas');c.width=c.height=224;const g=c.getContext('2d');
+  const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,m=Math.min(W,H)*fs;
+  const sx=(W-m)*fx,sy=(H-m)*fy;
+  if(flip){g.translate(224,0);g.scale(-1,1)}
+  g.drawImage(img,sx,sy,m,m,0,0,224,224);return c;
+}
+function embed(canvases){
+  return tf.tidy(()=>{
+    const x=tf.stack(canvases.map(c=>tf.browser.fromPixels(c))).toFloat().div(127.5).sub(1);
+    const y=net.predict(x);const n=y.div(y.norm('euclidean',1,true));return n.arraySync();
+  });
+}
+// 10 vistas de cada foto: completa, espejada, 4 esquinas y 4 recortes de detalle (mitad inferior y centro),
+// así se ven la forma de la pila y también el tipo de pieza (chapa fina, piezas macizas, etc.)
+const VIEWS=[[.5,.5,1,0],[.5,.5,1,1],[0,0,.7,0],[1,0,.7,0],[0,1,.7,0],[1,1,.7,0],[.5,.5,.5,0],[.5,1,.5,0],[0,1,.5,0],[1,1,.5,0]];
+function embedViews(img,views){return embed(views.map(v=>crop(img,...v)))}
+function meanVec(vs){const m=new Array(vs[0].length).fill(0);vs.forEach(v=>v.forEach((x,i)=>m[i]+=x));const n=Math.hypot(...m);return m.map(x=>x/n)}
+function dot(a,b){let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s}
+
+// ---- clasificador: regresión logística sobre las huellas de MobileNet,
+// entrenada en el celular con las referencias + ejemplos incluidos + los que agrega cada teléfono
+let refs=[], base=[], model=null, trainTimer=null;
+const SC=10, D=1024, K=7;
+function trainSet(){const all=[...refs,...base,...user].filter(s=>s.emb&&s.emb.length===D);return all}
+function train(){
+  const S=trainSet();if(!S.length)return;const N=S.length;
+  const X=new Float32Array(N*D),Y=new Int8Array(N);
+  S.forEach((s,i)=>{X.set(s.emb,i*D);Y[i]=CATS.findIndex(c=>c.id===s.cat)});
+  const cnt=new Array(K).fill(0);for(const y of Y)cnt[y]++;
+  const cw=cnt.map(n=>N/(K*Math.max(n,1)));
+  const W=new Float32Array(D*K),bb=new Float32Array(K),G=new Float32Array(D*K),gb=new Float32Array(K),z=new Float32Array(K);
+  const lr=0.5,l2=1e-3;
+  for(let it=0;it<300;it++){
+    G.fill(0);gb.fill(0);
+    for(let i=0;i<N;i++){
+      const o=i*D;let m2=-1e9,tot=0;const lg=z;
+      for(let k=0;k<K;k++){let s=0;for(let d=0;d<D;d++)s+=X[o+d]*W[d*K+k];lg[k]=SC*s+bb[k];m2=Math.max(m2,lg[k])}
+      for(let k=0;k<K;k++){lg[k]=Math.exp(lg[k]-m2);tot+=lg[k]}
+      const w=cw[Y[i]]/N;
+      for(let k=0;k<K;k++){const g=(lg[k]/tot-(k===Y[i]?1:0))*w;gb[k]+=g;const gs=g*SC;for(let d=0;d<D;d++)G[d*K+k]+=X[o+d]*gs}
+    }
+    for(let j=0;j<D*K;j++)W[j]-=lr*(G[j]+l2*W[j]);
+    for(let k=0;k<K;k++)bb[k]-=lr*gb[k];
+  }
+  model={W,b:bb,n:N};
+}
+function retrain(){clearTimeout(trainTimer);trainTimer=setTimeout(()=>{train();renderCats()},50)}
+function classify(qs){
+  const q=meanVec(qs);
+  if(!model)train();
+  const lg=CATS.map((c,k)=>{let s=0;for(let d=0;d<D;d++)s+=q[d]*model.W[d*K+k];return SC*s+model.b[k]});
+  const mx=Math.max(...lg),ex=lg.map(v=>Math.exp(v-mx)),tot=ex.reduce((a,b)=>a+b,0);
+  return CATS.map((c,i)=>({c,p:ex[i]/tot})).sort((a,b)=>b.p-a.p);
+}
+window.__classify=classify;window.__control=()=>embCanvas(controlCanvas());window.__embThumb=s=>embThumb(s);window.__bank=()=>trainSet();window.__embedViews=(i)=>embedViews(i,VIEWS);
+
+function thumb(img,s=384){const c=crop(img,.5,.5,1,0),t=document.createElement('canvas');t.width=t.height=s;t.getContext('2d').drawImage(c,0,0,s,s);return t.toDataURL('image/jpeg',.7)}
+
+function renderBars(r){
+  $('bars').innerHTML=r.map((x,i)=>`<div class="bar${i?'':' top'}"><span>${esc(x.c.n)}</span><span class="t"><i style="width:${(x.p*100).toFixed(1)}%"></i></span><b>${Math.round(x.p*100)}%</b></div>`).join('');
+  const t=r[0];$('vname').textContent=t.c.n;
+  const gap=t.p-r[1].p;
+  $('vlab').textContent=t.p>.6?'Más probable':gap>.15?'Probable':'Dudoso';
+  $('vconf').textContent=t.p>.6?`Confianza ${Math.round(t.p*100)}%`:`${Math.round(t.p*100)}% · también podría ser ${r[1].c.n}`;
+  $('verdict').hidden=false;
+}
+function renderChips(sel){
+  $('fbChips').innerHTML=CATS.map(c=>`<button class="chip${sel===c.id?' on':''}" data-c="${c.id}" type="button">${esc(c.n)}</button>`).join('');
+}
+function renderCats(){
+  $('cats').innerHTML=CATS.map(c=>{
+    const mine=user.filter(u=>u.cat===c.id),n=refs.filter(u=>u.cat===c.id).length+base.filter(u=>u.cat===c.id).length+mine.length;
+    const imgs=mine.slice(-30).reverse().map(u=>`<img class="new" src="${esc(u.thumb)}" alt="">`).join('');
+    return `<div class="cat"><div class="hd"><strong>${esc(c.n)}</strong><span>${n} foto${n===1?'':'s'}${mine.length?` · ${mine.length} de este celular`:''}</span></div><div class="d">${esc(c.d)}</div><div class="thumbs">${imgs}</div></div>`;
+  }).join('');
+}
+
+// ---- guardado de ejemplos en este teléfono (IndexedDB)
+function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open('chatarra',1);r.onupgradeneeded=()=>r.result.createObjectStore('muestras',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+async function tx(mode,fn){const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction('muestras',mode);const st=t.objectStore('muestras');const out=fn(st);t.oncomplete=()=>ok(out&&out.result);t.onerror=()=>ko(t.error)})}
+const baseT=new Set();
+function addUser(s){if(baseT.has(s.t))return;user.push(s)}
+// EV: versión del cálculo de huellas. Las guardadas con versiones viejas (calculadas con la placa de video
+// del celular, que daba resultados erróneos) se recalculan a partir de su miniatura.
+const EV=4;
+// imagen de control sintética (no es una foto): sirve para verificar que el celular calcula bien
+function controlCanvas(){const c=document.createElement('canvas');c.width=c.height=224;const g=c.getContext('2d'),d=g.createImageData(224,224);for(let y=0;y<224;y++)for(let x=0;x<224;x++){const i=(y*224+x)*4;d.data[i]=(x*7+y*3)%256;d.data[i+1]=(x*y)%256;d.data[i+2]=((x^y)*5)%256;d.data[i+3]=255}g.putImageData(d,0,0);return c}
+function embCanvas(c){return meanVec(embedViews(c,VIEWS))}
+async function embThumb(src){const i=await loadImg(src);return meanVec(embedViews(i,VIEWS)).map(x=>+x.toFixed(4))}
+async function migrate(){
+  const old=user.filter(s=>s.ev!==EV&&s.thumb);if(!old.length)return;
+  for(const [k,s] of old.entries()){
+    setStatus(`Actualizando ejemplos ${k+1}/${old.length}…`);
+    try{s.emb=await embThumb(s.thumb);s.ev=EV;if(s.id!=null)await tx('readwrite',st=>st.put(s))}catch(e){}
+    await tf.nextFrame();
+  }
+  user=user.filter(s=>s.ev===EV);
+}
+async function saveSample(cat,emb,th){
+  const s={cat,emb:emb.map(x=>+x.toFixed(4)),thumb:th,t:Date.now(),ev:EV,modo};
+  try{s.id=await tx('readwrite',st=>st.add(s))}catch(e){toast('No se pudo guardar (¿memoria llena?)');return false}
+  addUser(s);retrain();renderCats();return true;
+}
+async function initStore(){
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  await baseReady;
+  try{const all=await tx('readonly',st=>st.getAll());(all||[]).forEach(addUser)}catch(e){toast('No se pudieron leer los ejemplos guardados')}
+  retrain();renderCats();
+}
+$('exp').onclick=()=>{
+  if(!user.length){toast('Todavía no hay ejemplos cargados');return}
+  const data=JSON.stringify({app:'chatarra',v:1,muestras:user.map(({cat,emb,thumb,t,ev,modo})=>({cat,emb,thumb,t,ev,modo:modo||'pila'}))});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  a.download='ejemplos-chatarra-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();
+};
+$('imp').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());const ms=(j.muestras||[]).filter(m=>CATS.some(c=>c.id===m.cat)&&Array.isArray(m.emb));
+    const have=new Set([...user,...base].map(u=>u.t+u.cat));let n=0;
+    for(const m of ms){if(have.has(m.t+m.cat))continue;const th=typeof m.thumb==='string'&&m.thumb.startsWith('data:image/')?m.thumb:'';if(!th||!net)continue;const s={cat:m.cat,emb:await embThumb(th),thumb:th,t:m.t||Date.now(),ev:EV};s.id=await tx('readwrite',st=>st.add(s));addUser(s);n++}
+    retrain();renderCats();toast(`Importados ${n} ejemplos`);
+  }catch(err){toast('El archivo no es válido')}
+};
+
+async function onPhoto(f){
+  if(!f)return;
+  const img=await fileToImg(f).catch(()=>null);if(!img){toast('No se pudo abrir la foto');return}
+  analyze(img);
+}
+async function analyze(img){
+  await showPhoto(img);$('photo').hidden=false;$('empty').hidden=true;$('verdict').hidden=true;
+  lastThumb=thumb(img);
+  if(!net){toast('La IA todavía está cargando…');return}
+  $('vconf').textContent='';$('vname').textContent='Analizando…';$('vlab').textContent='Un momento';$('verdict').hidden=false;$('bars').innerHTML='';
+  await tf.nextFrame();await tf.nextFrame();
+  const qs=embedViews(img,VIEWS);lastEmb=meanVec(qs);
+  const r=classify(qs);renderBars(r);
+  renderChips(null);$('fbNote').textContent='';$('fb').hidden=false;
+}
+$('cam').onchange=e=>{onPhoto(e.target.files[0]);e.target.value=''};
+// cámara dentro de la app: el navegador no se va a segundo plano, así Android no lo cierra por falta de memoria
+let stream=null;
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;$('cambox').hidden=true;lockPageZoom(false)}
+$('camBtn').onclick=async()=>{
+  try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(()=>{})}catch(e){}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('cam').click();return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:1280}}});
+    $('vid').srcObject=stream;lockPageZoom(true);$('cambox').hidden=false;setupZoom();
+  }catch(e){
+    stopCam();
+    if(e&&e.name==='NotAllowedError')toast('Sin permiso para la cámara. Habilitalo en los ajustes del navegador.');
+    $('cam').click();
+  }
+};
+$('camCancel').onclick=stopCam;
+// modo: pila en el patio o carga de camión (se guarda con cada ejemplo para medir cada caso por separado)
+let modo='pila';try{modo=localStorage.getItem('chatarra_modo')||'pila'}catch(e){}
+function setModo(m){modo=m;try{localStorage.setItem('chatarra_modo',m)}catch(e){}
+  document.querySelectorAll('.seg').forEach(b=>{b.classList.toggle('on',b.dataset.m===m);b.setAttribute('aria-checked',b.dataset.m===m)});
+  $('guide').textContent=m==='camion'?'Desde arriba, que la carga ocupe todo el recuadro. Sin cielo ni cabina.':'Encuadrá la pila entera, de frente.';
+  $('frame').hidden=m!=='camion';
+  $('emptyTxt').innerHTML=m==='camion'?'Sacá una foto de la carga del camión,<br>desde arriba y que ocupe toda la foto.':'Sacá una foto de la pila entera,<br>de frente y con buena luz.';
+}
+document.querySelector('.modo').onclick=e=>{const b=e.target.closest('.seg');if(b)setModo(b.dataset.m)};
+// celular de costado: si la pantalla está fija en vertical pero el celular está acostado, la foto sale girada.
+// Se detecta con el sensor de gravedad y se endereza.
+let grav=null;
+addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(a&&a.x!=null)grav={x:a.x,y:a.y}});
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function giro(){ // grados a girar la foto para enderezarla
+  if(!grav)return 0;
+  const portrait=screen.orientation&&screen.orientation.type?screen.orientation.type.startsWith('portrait'):innerHeight>innerWidth;
+  if(!portrait)return 0;
+  let x=grav.x,y=grav.y;if(isIOS){x=-x;y=-y}
+  if(Math.abs(x)<6||Math.abs(x)<Math.abs(y)*1.5)return 0;
+  return x>0?-90:90;
+}
+function rotar(c,deg){if(!deg)return c;const r=document.createElement('canvas');r.width=c.height;r.height=c.width;const g=r.getContext('2d');g.translate(r.width/2,r.height/2);g.rotate(deg*Math.PI/180);g.drawImage(c,-c.width/2,-c.height/2);return r}
+// zoom: usa el zoom de la cámara si el celular lo permite; si no, zoom digital (recorta el centro)
+let zoom=1,zcap=null;
+const vp=document.querySelector('meta[name=viewport]'),vpBase=vp.content;
+function lockPageZoom(on){vp.content=on?vpBase+',maximum-scale=1,user-scalable=no':vpBase}
+function setupZoom(){
+  zoom=1;zcap=null;const t=stream&&stream.getVideoTracks()[0];
+  try{const c=t&&t.getCapabilities&&t.getCapabilities();if(c&&c.zoom&&c.zoom.max>c.zoom.min)zcap=c.zoom}catch(e){}
+  const zmin=zcap?zcap.min:1,zmax=zcap?Math.min(zcap.max,10):4;
+  $('zoom').min=zmin;$('zoom').max=zmax;$('zoom').step=zcap&&zcap.step?Math.max(zcap.step,.1):.1;
+  $('zmax').textContent=(+zmax).toFixed(0)+'×';applyZoom(zmin);
+}
+function applyZoom(z){
+  const lo=+$('zoom').min,hi=+$('zoom').max;zoom=Math.min(hi,Math.max(lo,z));$('zoom').value=zoom;
+  $('zbadge').textContent=zoom.toFixed(1)+'×';
+  if(zcap){const t=stream&&stream.getVideoTracks()[0];t&&t.applyConstraints({advanced:[{zoom}]}).catch(()=>{});$('vid').style.transform=''}
+  else $('vid').style.transform=`scale(${zoom})`;
+}
+$('zoom').oninput=e=>applyZoom(+e.target.value);
+// pellizco con dos dedos sobre la imagen de la cámara
+const pts=new Map();let pinch0=0,zoom0=1;
+const dist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+$('vwrap').addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2){pinch0=dist();zoom0=zoom}});
+$('vwrap').addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2&&pinch0)applyZoom(zoom0*dist()/pinch0)});
+['pointerup','pointercancel','pointerleave'].forEach(n=>$('vwrap').addEventListener(n,e=>{pts.delete(e.pointerId);if(pts.size<2)pinch0=0}));
+// iPhone: evitar que el pellizco agrande toda la página mientras la cámara está abierta
+['gesturestart','gesturechange'].forEach(n=>document.addEventListener(n,e=>{if(!$('cambox').hidden)e.preventDefault()},{passive:false}));
+$('shutter').onclick=()=>{
+  const v=$('vid');if(!v.videoWidth){toast('La cámara todavía no arrancó');return}
+  let src=v,w=v.videoWidth,hh=v.videoHeight;
+  if(!zcap&&zoom>1){ // zoom digital: recortar el centro
+    const cw=w/zoom,ch=hh/zoom,cv=document.createElement('canvas');cv.width=Math.round(cw);cv.height=Math.round(ch);
+    cv.getContext('2d').drawImage(v,(w-cw)/2,(hh-ch)/2,cw,ch,0,0,cv.width,cv.height);src=cv;w=cv.width;hh=cv.height;
+  }
+  const deg=giro();const c=rotar(shrink(src,w,hh),deg);stopCam();analyze(c);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam()});
+$('gal').onchange=e=>{onPhoto(e.target.files[0]);e.target.value=''};
+$('fbChips').onclick=async e=>{
+  const b=e.target.closest('.chip');if(!b||!lastEmb)return;
+  const c=b.dataset.c;renderChips(c);
+  if(await saveSample(c,lastEmb,lastThumb)){$('fbNote').textContent='Guardada como ejemplo de '+CATS.find(x=>x.id===c).n+'.';lastEmb=null}
+};
+$('addCat').innerHTML=CATS.map(c=>`<option value="${c.id}">${esc(c.n)}</option>`).join('');
+$('addFiles').onchange=async e=>{
+  const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  if(!net){toast('Esperá a que cargue la IA');return}
+  const cat=$('addCat').value;let ok=0;
+  for(const [i,f] of fs.entries()){
+    $('addNote').textContent=`Procesando ${i+1} de ${fs.length}…`;await tf.nextFrame();
+    const img=await fileToImg(f).catch(()=>null);if(!img)continue;
+    const emb=meanVec(embedViews(img,VIEWS));
+    if(await saveSample(cat,emb,thumb(img)))ok++;
+  }
+  $('addNote').textContent=`Listo: ${ok} foto${ok===1?'':'s'} agregada${ok===1?'':'s'} a ${CATS.find(x=>x.id===cat).n}.`;
+};
+
+async function boot(){
+  renderCats();
+  try{
+    // Motor de cálculo: WebAssembly (o CPU). La placa de video de muchos celulares calcula con poca
+    // precisión y las huellas salían distintas a las de entrenamiento.
+    let ok=false;
+    try{tf.wasm.setWasmPaths(new URL('wasm/',location.href).href);ok=await tf.setBackend('wasm')}catch(e){}
+    if(!ok)await tf.setBackend('cpu');
+    await tf.ready();
+    const m=await tf.loadLayersModel('model/model.json');
+    net=tf.model({inputs:m.inputs,outputs:m.getLayer('global_average_pooling2d_1').output});
+    await baseReady;
+    // control: la huella de una foto de referencia debe coincidir con la guardada
+    let chk=1;
+    if(control){chk=dot(embCanvas(controlCanvas()),control)}
+    window.__check={backend:tf.getBackend(),cos:chk};
+    if(chk<0.97&&control){if(tf.getBackend()!=='cpu'){await tf.setBackend('cpu');chk=dot(embCanvas(controlCanvas()),control);window.__check={backend:'cpu',cos:chk}}}
+    await storeReady;await migrate();
+    setStatus('Entrenando…');await tf.nextFrame();train();
+    setStatus(chk<0.97?'<span style="color:var(--rust)">● IA con error de cálculo</span>':'<span style="color:var(--ok)">● IA lista</span>');
+    window.__ready=true;
+  }catch(e){setStatus('No cargó la IA');toast('Error cargando el modelo: '+(e.message||e))}
+}
+let control=null;
+const baseReady=fetch('modelo.json').then(r=>r.json()).then(j=>{control=j.control||null;refs=j.refs||[];base=j.muestras||[];base.forEach(s=>baseT.add(s.t));renderCats()}).catch(()=>toast('No se pudo cargar el modelo'));
+const storeReady=initStore();
+setModo(modo);
+boot();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+
+</body></html>
