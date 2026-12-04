@@ -228,7 +228,8 @@ function trainSet(){const all=[...refs,...base,...user].filter(s=>s.emb&&s.emb.l
 function train(){
   const S=trainSet();if(!S.length)return;const N=S.length;
   const X=new Float32Array(N*D),Y=new Int8Array(N);
-  S.forEach((s,i)=>{X.set(s.emb,i*D);Y[i]=CATS.findIndex(c=>c.id===s.cat)});
+  const SW=new Float32Array(N);
+  S.forEach((s,i)=>{X.set(s.emb,i*D);Y[i]=CATS.findIndex(c=>c.id===s.cat);SW[i]=s.modo==='camion'?3:1}); // hay pocas fotos de camión: pesan triple
   const cnt=new Array(K).fill(0);for(const y of Y)cnt[y]++;
   const cw=cnt.map(n=>N/(K*Math.max(n,1)));
   const W=new Float32Array(D*K),bb=new Float32Array(K),G=new Float32Array(D*K),gb=new Float32Array(K),z=new Float32Array(K);
@@ -239,7 +240,7 @@ function train(){
       const o=i*D;let m2=-1e9,tot=0;const lg=z;
       for(let k=0;k<K;k++){let s=0;for(let d=0;d<D;d++)s+=X[o+d]*W[d*K+k];lg[k]=SC*s+bb[k];m2=Math.max(m2,lg[k])}
       for(let k=0;k<K;k++){lg[k]=Math.exp(lg[k]-m2);tot+=lg[k]}
-      const w=cw[Y[i]]/N;
+      const w=cw[Y[i]]*SW[i]/N;
       for(let k=0;k<K;k++){const g=(lg[k]/tot-(k===Y[i]?1:0))*w;gb[k]+=g;const gs=g*SC;for(let d=0;d<D;d++)G[d*K+k]+=X[o+d]*gs}
     }
     for(let j=0;j<D*K;j++)W[j]-=lr*(G[j]+l2*W[j]);
